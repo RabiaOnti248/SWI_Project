@@ -1,0 +1,119 @@
+{% extends "cpms_app/base.html" %}
+
+{% block title %}{{ project.title }} - Details {% endblock %}
+
+{% block content %}
+<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+    <!-- Go back Dashboard -->
+    <a href="{% url 'home' %}" class="text-blue-600 hover:text-blue-800 mb-4 inline-block font-medium">&larr; Go back Dashboard</a>
+    
+    <!-- Project Header -->
+    <div class="bg-white p-6 rounded-xl shadow-lg mb-8">
+        <h1 class="text-3xl font-extrabold text-gray-900 mb-2">{{ project.title }}</h1>
+        <p class="text-sm font-medium text-blue-600 mb-4">{{ project.get_current_status_display }}</p>
+        <p class="text-gray-600">{{ project.description }}</p>
+        <div class="mt-4 flex flex-wrap gap-4 text-sm text-gray-500 border-t pt-4">
+            <p><strong>Advisor:</strong> {{ project.supervisor.user.get_full_name|default:project.supervisor.user.username }}</p>
+            <p><strong>Student:</strong> 
+                {% for student in project.students.all %}
+                    {{ student.user.get_full_name|default:student.user.username }}{% if not forloop.last %}, {% endif %}
+                {% empty %}
+                    No any students here 
+                {% endfor %}
+            </p>
+        </div>
+    </div>
+
+    <!-- Milestones Section -->
+    <h2 class="text-2xl font-bold text-gray-800 mb-6">milestone Progress</h2>
+    
+    <div class="space-y-8">
+        {% for milestone in milestones %}
+            <!-- Milestone loop start -->
+            {% with current_submission=milestone.submission_set.first %}
+            <div class="bg-white p-6 rounded-xl shadow-md border-l-4 {% if current_submission.feedback %}border-green-500{% elif current_submission %}border-yellow-500{% else %}border-gray-300{% endif %}">
+                <div class="flex justify-between items-start mb-3">
+                    <h3 class="text-xl font-semibold text-gray-900">{{ milestone.title }}</h3>
+                    <span class="text-sm font-medium text-gray-500">Deadline: {{ milestone.due_date|date:"j M, Y" }}</span>
+                </div>
+                <p class="text-gray-600 mb-4">{{ milestone.description }}</p>
+                
+                <!-- Submission Status & Details -->
+                <div class="border-t pt-4 mt-4">
+                    {% if current_submission %}
+                        <p class="text-sm font-semibold text-yellow-600">
+                            Last Submission: {{ current_submission.submission_date|date:"j M, Y (H:i)" }}
+                        </p>
+                        <p class="text-sm text-gray-700">লিংক: <a href="{{ current_submission.repository_url }}" target="_blank" class="text-blue-500 hover:underline">{{ current_submission.repository_url }}</a></p>
+                        
+                        <!-- Feedback Section (If feedback have) -->
+                        {% if current_submission.feedback %}
+                            <div class="bg-green-50 p-4 rounded-lg mt-4 border border-green-200">
+                                <h4 class="font-bold text-green-700 text-base">Feedback received (Score: {{ current_submission.feedback.score }}/100)</h4>
+                                <p class="text-green-800 mt-1">{{ current_submission.feedback.comments }}</p>
+                                <p class="text-xs text-gray-500 mt-2">Advisor: {{ current_submission.feedback.supervisor.user.username }}</p>
+                            </div>
+                        {% else %}
+                            <p class="text-sm mt-2 text-yellow-700">Waiting Feedback...</p>
+                        {% endif %}
+                        
+                    {% else %}
+                        <p class="text-sm text-red-600 font-medium">No submissiona have been submitted yet.</p>
+                    {% endif %}
+                </div>
+
+               
+                <div class="mt-6 border-t pt-4">
+                    {% if user_profile.role == 'student' %}
+                        <!-- Student: Submission Form -->
+                        <h4 class="text-lg font-semibold text-blue-600 mb-3">Done the submission</h4>
+                        
+                        <form method="POST" action="{% url 'submission_create' project.pk milestone.pk %}">
+                            {% csrf_token %}
+                            {{ submission_form.as_p }}
+                            <button type="submit" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg transition duration-150 mt-2">
+                                Done Submit
+                            </button>
+                        </form>
+                    
+                    {% elif is_supervisor and current_submission %}
+                        <!-- Supervisor: Feedback Form -->
+                        <h4 class="text-lg font-semibold text-purple-600 mb-3">Provide feedback</h4>
+                       
+                        <form method="POST" action="{% url 'feedback_create' current_submission.pk %}">
+                            {% csrf_token %}
+                            
+                            
+                            {% if current_submission.feedback %}
+                                {% with feedback_instance=current_submission.feedback %}
+                                    {% with form_instance=feedback_form %}
+                                       
+                                        <div class="mb-4">
+                                            <label class="block text-sm font-medium text-gray-700" for="{{ form_instance.score.id_for_label }}">{{ form_instance.score.label }}</label>
+                                            <input type="number" name="{{ form_instance.score.name }}" id="{{ form_instance.score.id_for_label }}" value="{{ feedback_instance.score }}" class="form-input" min="0" max="100">
+                                        </div>
+                                        
+                                        <div class="mb-4">
+                                            <label class="block text-sm font-medium text-gray-700" for="{{ form_instance.comments.id_for_label }}">{{ form_instance.comments.label }}</label>
+                                            <textarea name="{{ form_instance.comments.name }}" id="{{ form_instance.comments.id_for_label }}" class="form-textarea" rows="4">{{ feedback_instance.comments }}</textarea>
+                                        </div>
+                                    {% endwith %}
+                                {% endwith %}
+                            {% else %}
+                                
+                                {{ feedback_form.as_p }}
+                            {% endif %}
+                            
+                            <button type="submit" class="bg-purple-600 hover:bg-purple-700 text-white font-bold py-2 px-4 rounded-lg transition duration-150 mt-2">
+                                submit
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+            {% endwith %}
+           
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}
